@@ -4,17 +4,19 @@ services:
     env: node
     plan: free
     region: oregon
-    buildCommand: npm install && npm run prisma --workspace server -- generate
+    buildCommand: npm install && npm run prisma --workspace server -- generate && npm run prisma --workspace server -- migrate deploy
     startCommand: node server/index.js
     envVars:
       - key: PORT
         value: 8080
+      - key: NODE_ENV
+        value: production
       - key: SESSION_SECRET
         value: change-me
       - key: CLIENT_ORIGIN
         value: https://your-github-pages-domain
       - key: DATABASE_URL
-        value: file:/var/data/chat.db
+        value: postgresql://user:password@host:5432/dbname?sslmode=require
     disk:
       name: chat-data
       mountPath: /var/data

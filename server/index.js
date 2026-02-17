@@ -12,10 +12,8 @@ import { PrismaClient } from "@prisma/client";
 
 const PORT = process.env.PORT || 8080;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || "http://localhost:5173";
-const SESSION_SECRET =
-  process.env.SESSION_SECRET || "dev-secret-change-me";
-const DB_PATH =
-  process.env.DB_PATH || path.join("data", "chat.db");
+const SESSION_SECRET = process.env.SESSION_SECRET || "dev-secret-change-me";
+const DB_PATH = process.env.DB_PATH || path.join("data", "chat.db");
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -31,7 +29,7 @@ const app = express();
 const SQLiteStore = SQLiteStoreFactory(session);
 const sessionStore = new SQLiteStore({
   db: "sessions.db",
-  dir: dataDir
+  dir: dataDir,
 });
 
 app.use((req, res, next) => {
@@ -39,7 +37,7 @@ app.use((req, res, next) => {
   res.on("finish", () => {
     const duration = Date.now() - start;
     console.log(
-      `[http] ${req.method} ${req.url} ${res.statusCode} ${duration}ms`
+      `[http] ${req.method} ${req.url} ${res.statusCode} ${duration}ms`,
     );
   });
   next();
@@ -49,10 +47,26 @@ const isProduction = process.env.NODE_ENV === "production";
 const allowedOrigins = new Set(
   CLIENT_ORIGIN.split(",")
     .map((origin) => origin.trim())
-    .filter(Boolean)
+    .filter(Boolean),
 );
 
 app.set("trust proxy", 1);
+
+function isLocalDevOrigin(origin) {
+  try {
+    const { hostname } = new URL(origin);
+    if (hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1") {
+      return true;
+    }
+    return (
+      /^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(hostname) ||
+      /^192\.168\.\d{1,3}\.\d{1,3}$/.test(hostname) ||
+      /^172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}$/.test(hostname)
+    );
+  } catch {
+    return false;
+  }
+}
 
 const sessionMiddleware = session({
   store: sessionStore,
@@ -62,8 +76,8 @@ const sessionMiddleware = session({
   cookie: {
     httpOnly: true,
     sameSite: isProduction ? "none" : "lax",
-    secure: isProduction
-  }
+    secure: isProduction,
+  },
 });
 
 app.use(
@@ -77,10 +91,14 @@ app.use(
         callback(null, true);
         return;
       }
+      if (!isProduction && isLocalDevOrigin(origin)) {
+        callback(null, true);
+        return;
+      }
       callback(new Error("Not allowed by CORS"));
     },
-    credentials: true
-  })
+    credentials: true,
+  }),
 );
 app.use(express.json());
 app.use(sessionMiddleware);
@@ -133,7 +151,7 @@ app.post("/api/register", async (req, res) => {
 
   try {
     const existing = await prisma.user.findUnique({
-      where: { username }
+      where: { username },
     });
     if (existing) {
       res.status(409).json({ error: "Username already taken." });
@@ -144,9 +162,9 @@ app.post("/api/register", async (req, res) => {
     const user = await prisma.user.create({
       data: {
         username,
-        passwordHash: hash
+        passwordHash: hash,
       },
-      select: { id: true, username: true }
+      select: { id: true, username: true },
     });
     req.session.userId = user.id;
     res.json({ user });
@@ -183,7 +201,7 @@ app.get("/api/history", ensureAuth, async (req, res) => {
   try {
     const rows = await prisma.message.findMany({
       orderBy: { id: "desc" },
-      take: 100
+      take: 100,
     });
     res.json({
       messages: rows
@@ -192,9 +210,9 @@ app.get("/api/history", ensureAuth, async (req, res) => {
           id: row.userId,
           name: row.username,
           text: row.text,
-          at: row.createdAt.getTime()
+          at: row.createdAt.getTime(),
         }))
-        .reverse()
+        .reverse(),
     });
   } catch {
     res.status(500).json({ error: "Failed to load history." });
@@ -232,7 +250,7 @@ wss.on("connection", (ws, request) => {
   const connectAsync = async () => {
     const user = await prisma.user.findUnique({
       where: { id: request.session.userId },
-      select: { id: true, username: true }
+      select: { id: true, username: true },
     });
     if (!user) {
       ws.close();
@@ -247,13 +265,13 @@ wss.on("connection", (ws, request) => {
         type: "welcome",
         id: clientUser.id,
         name: clientUser.name,
-        at: Date.now()
-      })
+        at: Date.now(),
+      }),
     );
 
     const historyRows = await prisma.message.findMany({
       orderBy: { id: "desc" },
-      take: 100
+      take: 100,
     });
     ws.send(
       JSON.stringify({
@@ -264,18 +282,18 @@ wss.on("connection", (ws, request) => {
             id: row.userId,
             name: row.username,
             text: row.text,
-            at: row.createdAt.getTime()
+            at: row.createdAt.getTime(),
           }))
-          .reverse()
-      })
+          .reverse(),
+      }),
     );
 
     ws.send(
       JSON.stringify({
         type: "system",
         text: "Connected to chat server.",
-        at: Date.now()
-      })
+        at: Date.now(),
+      }),
     );
 
     broadcast({
@@ -283,7 +301,7 @@ wss.on("connection", (ws, request) => {
       action: "join",
       id: clientUser.id,
       name: clientUser.name,
-      at: Date.now()
+      at: Date.now(),
     });
   };
 
@@ -311,8 +329,8 @@ wss.on("connection", (ws, request) => {
             userId: sender.id,
             username: sender.name,
             text,
-            createdAt: new Date(now)
-          }
+            createdAt: new Date(now),
+          },
         })
         .then(() => {
           broadcast({
@@ -320,15 +338,15 @@ wss.on("connection", (ws, request) => {
             id: sender.id,
             name: sender.name,
             text,
-            at: now
+            at: now,
           });
         })
         .catch(() => {
           ws.send(
             JSON.stringify({
               type: "error",
-              text: "Failed to save message."
-            })
+              text: "Failed to save message.",
+            }),
           );
         });
       return;
@@ -341,7 +359,7 @@ wss.on("connection", (ws, request) => {
         type: "typing",
         id: sender.id,
         name: sender.name,
-        isTyping
+        isTyping,
       });
       for (const client of wss.clients) {
         if (client !== ws && client.readyState === 1) {
@@ -360,7 +378,7 @@ wss.on("connection", (ws, request) => {
         action: "leave",
         id: left.id,
         name: left.name,
-        at: Date.now()
+        at: Date.now(),
       });
     }
   });
@@ -380,7 +398,7 @@ async function verifyDatabase() {
   }
 }
 
-verifyDatabase();
+await verifyDatabase();
 
 process.on("unhandledRejection", (reason) => {
   console.error("[process] Unhandled rejection", reason);

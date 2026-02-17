@@ -23,7 +23,9 @@ The client connects to `ws://localhost:8080` by default.
 
 1. Push this repo to GitHub.
 2. In GitHub: Settings -> Pages -> Source: GitHub Action.
-3. Add a repository secret named `VITE_WS_URL` with your production WebSocket URL (use `wss://`).
+3. Add repository secrets:
+   - `VITE_API_URL` as your backend HTTPS URL (for auth/session APIs).
+   - `VITE_WS_URL` as your backend WSS URL (for realtime chat).
 4. The workflow in `.github/workflows/deploy.yml` will build and deploy on every push to `main`.
 
 ## Host the WebSocket Server (Render)
@@ -31,7 +33,15 @@ The client connects to `ws://localhost:8080` by default.
 1. In Render, create a new **Blueprint** and point it to this repo.
 2. Render will read `render.yaml` and create the service.
 3. After deploy, copy the service URL (it will be `https://...`).
-4. Set `VITE_WS_URL` in GitHub secrets to `wss://<your-render-host>`.
+4. Set Render environment variables:
+   - `DATABASE_URL=postgresql://...` (your Neon/Postgres URL).
+   - `CLIENT_ORIGIN=https://<your-github-pages-domain>` (or comma-separated list if you use multiple origins).
+   - `SESSION_SECRET=<long-random-secret>`.
+5. Set GitHub secrets:
+   - `VITE_API_URL=https://<your-render-host>`
+   - `VITE_WS_URL=wss://<your-render-host>`
+
+`render.yaml` now runs `prisma migrate deploy` during build so committed migrations are applied automatically on each deploy.
 
 ## Environment Files
 
