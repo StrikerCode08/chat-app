@@ -1,8 +1,31 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 
-const defaultApiUrl = import.meta.env.VITE_API_URL || "http://localhost:8080";
-const defaultWsUrl =
-  import.meta.env.VITE_WS_URL || defaultApiUrl.replace(/^http/, "ws");
+const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1", "::1"]);
+
+function trimTrailingSlash(value) {
+  return String(value || "").replace(/\/+$/, "");
+}
+
+function rewriteLocalhostForCurrentDevice(rawUrl) {
+  if (typeof window === "undefined") return trimTrailingSlash(rawUrl);
+  try {
+    const url = new URL(rawUrl);
+    const pageHost = window.location.hostname;
+    const pageIsLocal = LOCAL_HOSTNAMES.has(pageHost);
+    const urlIsLocal = LOCAL_HOSTNAMES.has(url.hostname);
+    if (urlIsLocal && !pageIsLocal) {
+      url.hostname = pageHost;
+    }
+    return trimTrailingSlash(url.toString());
+  } catch {
+    return trimTrailingSlash(rawUrl);
+  }
+}
+
+const envApiUrl = import.meta.env.VITE_API_URL || "http://localhost:8080";
+const defaultApiUrl = rewriteLocalhostForCurrentDevice(envApiUrl);
+const envWsUrl = import.meta.env.VITE_WS_URL || defaultApiUrl.replace(/^http/, "ws");
+const defaultWsUrl = rewriteLocalhostForCurrentDevice(envWsUrl);
 
 function formatTime(ts) {
   const date = new Date(ts);
